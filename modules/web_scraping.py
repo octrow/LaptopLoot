@@ -1,7 +1,6 @@
 import asyncio
 from random import randint
 
-import playwright.sync_api
 from loguru import logger
 from playwright.async_api import expect
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
