@@ -13,7 +13,7 @@ Source for logic findings: [docs/plans/2026-11-05-logic-map-fixes.md](docs/plans
 - [ ] MEDIUM #6: 2 s `networkidle` timeout ends pagination early, silently (`web_scraping.py:150`) (system-design Risks)
 - [ ] MEDIUM #7: no header row, duplicates on every run, `--new-table` grants anyone-writer, `data[0]` fails on empty data (`google_sheets.py:77,91,107`) (system-design Risks: no dedup)
 - [x] ✅ 2026-11-05 MEDIUM #8: failures now exit 1 (`main` returns 1, Sheets error re-raised; empty data skips Sheets, `data[0]` crash gone), test `tests/test_exit_codes.py`; не закоммичено
-- [ ] MEDIUM #13: steps 3-6 catch only `PlaywrightTimeoutError`; AssertionError and strict-mode `Error` end the run (`web_scraping.py:49-128`)
+- [x] ✅ 2026-12-10 MEDIUM #13: steps 3-6 now catch Playwright `Error` and `AssertionError` (`STEP_ERRORS`, `web_scraping.py:13,62,86,99,120`), log a warning and skip the step; "All Filters"/"Apply" clicks in `search_ebay` still unhandled; tests in `tests/test_search_and_prices.py`
 - [ ] MEDIUM #14: placeholder "Shop on eBay" item may become a junk row per page; not confirmed live (`web_scraping.py:164-176`)
 - [ ] MEDIUM: no backoff or retry on block/captcha pages, fixed 2-5 s sleeps (`web_scraping.py:155`) (system-design Risks)
 - [ ] LOW #9-#11: selector typo `.s-item__selller`, unused cleaning module, headed browser by default (question); ✅ 2026-11-05 #11 `logger.info("Dataframe:\n", df)` prints no frame, fixed (f-string), не закоммичено

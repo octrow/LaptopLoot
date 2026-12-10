@@ -110,7 +110,7 @@ Branches:
 - button "Выбран язык: Русский" not visible → nothing;
 - visible → click it, click "English", wait networkidle; loops while the button stays visible;
 - PlaywrightTimeoutError → falls back to `#gh-eb-Geo` selectors.
-Fails: loop has no attempt limit. A failure inside the fallback (dropdown wait is 1000 ms) is not caught here → run ends in `main` (#13).
+Fails: loop has no attempt limit. Any Playwright `Error` or AssertionError (also from the fallback) ends the loop with a warning; the run goes on (#13).
 Module: `modules/web_scraping`
 
 ### 4. Location
@@ -118,16 +118,15 @@ Module: `modules/web_scraping`
 Decides: "Ship to" country.
 Branches:
 - clicks "Ship to", "Ship to:", text of `args.country`, "Done";
-- PlaywrightTimeoutError → warning, continues with the old location.
-Fails: silent continue on timeout only. Other Playwright errors (e.g. strict-mode violation when a name or `get_by_text(country)` matches several elements) end the run (#13).
+- Playwright `Error` (timeout, strict-mode violation when a name or `get_by_text(country)` matches several elements) or AssertionError → warning with the error, continues with the old location (#13).
 Module: `modules/web_scraping`
 
 ### 5. Category
 
 Decides: category page.
 Branches:
-- always clicks Computers & tablets → Laptops & Netbooks → PC Laptops & Netbooks; `args.category` is only logged on timeout.
-Fails: a click timeout (30 s) → warning, continues on the current page. A menu link that is not visible fails `expect(...).to_be_visible()` after 5 s with AssertionError, which is not caught → run ends (#13).
+- always clicks Computers & tablets → Laptops & Netbooks → PC Laptops & Netbooks; `args.category` is only logged on error.
+Fails: a click timeout (30 s), another Playwright `Error`, or an `expect(...).to_be_visible()` AssertionError (link not visible after 5 s) → warning, continues on the current page (#13).
 Module: `modules/web_scraping`
 
 ### 6. Filters
@@ -141,8 +140,8 @@ Branches:
 - per filter: click its tab; per value: `get_by_label(value+suffix)`, `check()` only when that label is visible.
 Branches inside a filter:
 - value has no visible label → skipped, the other values of that filter still run.
-Fails: a click or `check()` timeout (30 s) → PlaywrightTimeoutError → warning; the remaining values of that filter are skipped.
-Also: the "All Filters" and "Apply" clicks have no handler; `expect(...)` failures raise AssertionError; both end the run (#13).
+Fails: a click or `check()` timeout (30 s), another Playwright `Error` or an AssertionError → warning; the remaining values of that filter are skipped (#13).
+Also: the "All Filters" and "Apply" clicks have no handler; their errors still end the run (#13, left open).
 Module: `modules/web_scraping`
 
 ### 7. Query
@@ -222,7 +221,7 @@ Module: `modules/google_sheets`
 ## Known gaps
 
 Details in the plan.
-- Only Playwright timeouts are handled in steps 3-6; AssertionError from `expect` and other errors end the run (#13).
+- ✅ #13 fixed for steps 3-6 (language, location, category, each filter): Playwright `Error` and AssertionError are logged and the step skipped. Still unhandled: the "All Filters" and "Apply" clicks in `search_ebay`.
 - Placeholder `li.s-item` items may become junk rows (#14, not confirmed).
 - Context settings (lang, timezone, location) never reach the page (#3).
 - Category, price order, language flags are ignored or only partly honoured (#4).

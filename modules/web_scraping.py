@@ -3,9 +3,14 @@ from random import randint
 
 from loguru import logger
 from playwright.async_api import expect
-from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
+from playwright.async_api import Error as PlaywrightError
+from playwright.async_api import TimeoutError as PlaywrightTimeoutError
 
 from modules.data_extraction import extract_element
+
+# Errors a single step may raise on a page: Playwright Error (incl. TimeoutError, strict-mode
+# violation) and AssertionError from expect(). Handled per step: logged, step skipped.
+STEP_ERRORS = (PlaywrightError, AssertionError)
 
 # --- Selectors ---
 CSS_SELECTOR_LAPTOP_NAME = '.s-item__title'
@@ -37,22 +42,25 @@ async def change_language(page, target_language='en-US'):
     logger.info(f"Current language: {current_language}, Target language: {target_language}")
     if current_language != target_language:
         logger.info(f"Changing language to {target_language}...")
-        while await page.get_by_role("button", name="Выбран язык: Русский").is_visible():
-            try:
-                # Open language dropdown
-                await page.get_by_role("button", name="Выбран язык: Русский").click()
-                await page.get_by_role("link", name="English").click()
-                # Optionally wait for the page to reload or update after language change
-                await page.wait_for_load_state('networkidle')  # You might need to adjust this
-            except PlaywrightTimeoutError:
-                logger.warning(f"Timeout while trying to change the language to {target_language}")
-                await page.locator(CSS_SELECTOR_LANGUAGE_BUTTON).click()
-                await page.wait_for_selector(CSS_SELECTOR_LANGUAGE_DROPDOWN, state='visible', timeout=1000)
-                logger.info("Language dropdown opened")
-                # Click on the target language
-                await page.locator(CSS_SELECTOR_ENGLISH_LANGUAGE).click()
-                logger.info(f"Language changed to {target_language}")
-                await page.wait_for_load_state('networkidle')  # You might need to adjust this
+        try:
+            while await page.get_by_role("button", name="Выбран язык: Русский").is_visible():
+                try:
+                    # Open language dropdown
+                    await page.get_by_role("button", name="Выбран язык: Русский").click()
+                    await page.get_by_role("link", name="English").click()
+                    # Optionally wait for the page to reload or update after language change
+                    await page.wait_for_load_state('networkidle')  # You might need to adjust this
+                except PlaywrightTimeoutError:
+                    logger.warning(f"Timeout while trying to change the language to {target_language}")
+                    await page.locator(CSS_SELECTOR_LANGUAGE_BUTTON).click()
+                    await page.wait_for_selector(CSS_SELECTOR_LANGUAGE_DROPDOWN, state='visible', timeout=1000)
+                    logger.info("Language dropdown opened")
+                    # Click on the target language
+                    await page.locator(CSS_SELECTOR_ENGLISH_LANGUAGE).click()
+                    logger.info(f"Language changed to {target_language}")
+                    await page.wait_for_load_state('networkidle')  # You might need to adjust this
+        except STEP_ERRORS as e:
+            logger.warning(f"Could not change the language to {target_language}, skipping: {e!r}")
 
 
 async def change_location(page, country="United States"):
@@ -75,8 +83,8 @@ async def change_location(page, country="United States"):
         logger.info("Done button clicked")
 
         await page.wait_for_load_state('networkidle')  # Wait for potential page update
-    except PlaywrightTimeoutError:
-        logger.warning(f"Timeout while trying to change the location to {country}")
+    except STEP_ERRORS as e:
+        logger.warning(f"Could not change the location to {country}, skipping: {e!r}")
 
 async def choose_category(page, category):
     try:
@@ -88,8 +96,8 @@ async def choose_category(page, category):
         await expect(page.get_by_role("link", name="PC Laptops & Netbooks")).to_be_visible()
         await page.get_by_role("link", name="PC Laptops & Netbooks").click()
         await page.wait_for_load_state('networkidle')
-    except PlaywrightTimeoutError:
-        logger.warning(f"Timeout while trying to choose the category {category}")
+    except STEP_ERRORS as e:
+        logger.warning(f"Could not choose the category {category}, skipping: {e!r}")
 
 
 # Helper function to apply filters
@@ -109,8 +117,8 @@ async def apply_filter(page, filter_name, filter_values, suffix=""):
                     await filter_locator.check()
                     await expect(filter_locator).to_be_visible()
             await page.wait_for_load_state('networkidle')
-        except PlaywrightTimeoutError:
-            logger.warning(f"Timeout or error applying filter '{filter_name}' with values: {filter_values}")
+        except STEP_ERRORS as e:
+            logger.warning(f"Could not apply filter '{filter_name}' with values {filter_values}, skipping: {e!r}")
 
 
 async def search_ebay(page, query, args):

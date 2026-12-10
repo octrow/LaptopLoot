@@ -4,6 +4,7 @@ import asyncio
 from types import SimpleNamespace
 
 import pytest
+from playwright.async_api import Error as PlaywrightError
 
 from modules import web_scraping
 from modules.data_extraction import extract_prices, price_patterns
@@ -114,3 +115,67 @@ def test_search_ebay_types_the_query_before_the_filters(no_browser_steps):
 )
 def test_extract_prices_keeps_thousands_separators(text, expected):
     assert asyncio.run(extract_prices([text], price_patterns)) == [expected]
+
+
+# --- #13: strict-mode Error and AssertionError are handled like a timeout ---
+
+class RaisingLocator(FakeLocator):
+    def __init__(self, page, key, exc):
+        super().__init__(page, key)
+        self.exc = exc
+
+    async def click(self):
+        raise self.exc
+
+    async def check(self):
+        raise self.exc
+
+
+class RaisingPage(FakePage):
+    """Every get_by_* locator raises exc on click/check."""
+
+    def __init__(self, exc):
+        super().__init__()
+        self.exc = exc
+
+    def get_by_role(self, role, name=None, exact=False):
+        return RaisingLocator(self, (role, name), self.exc)
+
+    def get_by_label(self, label, exact=False):
+        return RaisingLocator(self, ("label", label), self.exc)
+
+    def get_by_text(self, text):
+        return RaisingLocator(self, ("text", text), self.exc)
+
+    def locator(self, selector):
+        return RaisingLocator(self, ("css", selector), self.exc)
+
+    async def evaluate(self, script):
+        return "ru"
+
+
+EXCEPTIONS = [PlaywrightError("strict mode violation"), AssertionError("not visible")]
+STEPS = [
+    lambda page: web_scraping.change_language(page, "en-US"),
+    lambda page: web_scraping.change_location(page, "United States"),
+    lambda page: web_scraping.choose_category(page, "PC Laptops"),
+    lambda page: web_scraping.apply_filter(page, "RAM Size", ["16"], " GB"),
+]
+
+
+@pytest.mark.parametrize("exc", EXCEPTIONS, ids=["playwright-error", "assertion-error"])
+@pytest.mark.parametrize("step", STEPS, ids=["language", "location", "category", "filter"])
+def test_steps_3_to_6_log_and_continue_on_error_or_assertion(monkeypatch, step, exc):
+    class AlwaysRaises:
+        async def to_be_visible(self):
+            raise exc
+
+    monkeypatch.setattr(web_scraping, "expect", lambda locator: AlwaysRaises())
+    messages = []
+    sink = web_scraping.logger.add(messages.append, level="WARNING")
+    try:
+        asyncio.run(step(RaisingPage(exc)))
+    finally:
+        web_scraping.logger.remove(sink)
+
+    assert any(str(exc) in str(m) for m in messages)
