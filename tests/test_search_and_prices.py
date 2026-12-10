@@ -5,6 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 from playwright.async_api import Error as PlaywrightError
+from playwright.async_api import TimeoutError as PlaywrightTimeoutError
 
 from modules import web_scraping
 from modules.data_extraction import extract_prices, price_patterns
@@ -155,27 +156,119 @@ class RaisingPage(FakePage):
 
 
 EXCEPTIONS = [PlaywrightError("strict mode violation"), AssertionError("not visible")]
-STEPS = [
+EXC_IDS = ["playwright-error", "assertion-error"]
+# Steps that only select what to scrape (not WHICH listings) warn and continue.
+CONTINUE_STEPS = [
     lambda page: web_scraping.change_language(page, "en-US"),
+    lambda page: web_scraping.apply_filter(page, "RAM Size", ["16"], " GB"),
+]
+# Steps that decide which listings are scraped stop the run on a non-timeout error.
+STOP_STEPS = [
     lambda page: web_scraping.change_location(page, "United States"),
     lambda page: web_scraping.choose_category(page, "PC Laptops"),
-    lambda page: web_scraping.apply_filter(page, "RAM Size", ["16"], " GB"),
 ]
 
 
-@pytest.mark.parametrize("exc", EXCEPTIONS, ids=["playwright-error", "assertion-error"])
-@pytest.mark.parametrize("step", STEPS, ids=["language", "location", "category", "filter"])
-def test_steps_3_to_6_log_and_continue_on_error_or_assertion(monkeypatch, step, exc):
-    class AlwaysRaises:
-        async def to_be_visible(self):
-            raise exc
+class AlwaysRaises:
+    def __init__(self, exc):
+        self.exc = exc
 
-    monkeypatch.setattr(web_scraping, "expect", lambda locator: AlwaysRaises())
+    async def to_be_visible(self):
+        raise self.exc
+
+
+def run_logged(coro):
     messages = []
     sink = web_scraping.logger.add(messages.append, level="WARNING")
     try:
-        asyncio.run(step(RaisingPage(exc)))
+        asyncio.run(coro)
+    finally:
+        web_scraping.logger.remove(sink)
+    return messages
+
+
+@pytest.mark.parametrize("exc", EXCEPTIONS, ids=EXC_IDS)
+@pytest.mark.parametrize("step", CONTINUE_STEPS, ids=["language", "filter"])
+def test_language_and_filter_log_and_continue_on_error_or_assertion(monkeypatch, step, exc):
+    monkeypatch.setattr(web_scraping, "expect", lambda locator: AlwaysRaises(exc))
+
+    messages = run_logged(step(RaisingPage(exc)))
+
+    assert any(str(exc) in str(m) for m in messages)
+
+
+@pytest.mark.parametrize("exc", EXCEPTIONS, ids=EXC_IDS)
+@pytest.mark.parametrize("step", STOP_STEPS, ids=["location", "category"])
+def test_location_and_category_stop_the_run_on_error_or_assertion(monkeypatch, step, exc):
+    monkeypatch.setattr(web_scraping, "expect", lambda locator: AlwaysRaises(exc))
+    messages = []
+    sink = web_scraping.logger.add(messages.append, level="ERROR")
+    try:
+        with pytest.raises(type(exc)):
+            asyncio.run(step(RaisingPage(exc)))
     finally:
         web_scraping.logger.remove(sink)
 
-    assert any(str(exc) in str(m) for m in messages)
+    assert any("step" in str(m) for m in messages)
+
+
+class TimeoutPage(RaisingPage):
+    def __init__(self):
+        super().__init__(PlaywrightTimeoutError("timeout"))
+
+
+@pytest.mark.parametrize("step", STOP_STEPS, ids=["location", "category"])
+def test_location_and_category_still_continue_on_timeout(monkeypatch, step):
+    monkeypatch.setattr(web_scraping, "expect", lambda locator: FakeExpect())
+
+    messages = run_logged(step(TimeoutPage()))
+
+    assert any("Timeout" in str(m) for m in messages)
+
+
+# Real AssertionError source: clicks succeed, expect(...).to_be_visible() fails.
+def test_filter_continues_when_expect_fails_after_successful_click(monkeypatch):
+    exc = AssertionError("not visible")
+    monkeypatch.setattr(web_scraping, "expect", lambda locator: AlwaysRaises(exc))
+
+    messages = run_logged(web_scraping.apply_filter(FakePage(), "RAM Size", ["16"], " GB"))
+
+    assert any("not visible" in str(m) for m in messages)
+
+
+def test_category_stops_when_expect_fails_after_successful_click(monkeypatch):
+    monkeypatch.setattr(web_scraping, "expect", lambda locator: AlwaysRaises(AssertionError("not visible")))
+
+    with pytest.raises(AssertionError):
+        asyncio.run(web_scraping.choose_category(FakePage(), "PC Laptops"))
+
+
+class LanguagePage(FakePage):
+    """First language click times out, the fallback click raises a strict-mode Error."""
+
+    def get_by_role(self, role, name=None, exact=False):
+        loc = FakeLocator(self, (role, name))
+
+        async def click():
+            raise PlaywrightTimeoutError("timeout")
+
+        loc.click = click
+        return loc
+
+    def locator(self, selector):
+        loc = FakeLocator(self, ("css", selector))
+
+        async def click():
+            raise PlaywrightError("strict mode violation")
+
+        loc.click = click
+        return loc
+
+    async def evaluate(self, script):
+        return "ru"
+
+
+def test_language_timeout_then_error_from_fallback_continues():
+    messages = run_logged(web_scraping.change_language(LanguagePage(), "en-US"))
+
+    assert any("strict mode violation" in str(m) for m in messages)

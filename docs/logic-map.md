@@ -118,7 +118,8 @@ Module: `modules/web_scraping`
 Decides: "Ship to" country.
 Branches:
 - clicks "Ship to", "Ship to:", text of `args.country`, "Done";
-- Playwright `Error` (timeout, strict-mode violation when a name or `get_by_text(country)` matches several elements) or AssertionError → warning with the error, continues with the old location (#13).
+- PlaywrightTimeoutError → warning, continues with the old location;
+- any other Playwright `Error` (strict-mode violation when a name or `get_by_text(country)` matches several elements) or AssertionError → logged at ERROR ("step location"), re-raised, the run stops (#13): continuing would scrape the wrong location with exit 0.
 Module: `modules/web_scraping`
 
 ### 5. Category
@@ -126,7 +127,7 @@ Module: `modules/web_scraping`
 Decides: category page.
 Branches:
 - always clicks Computers & tablets → Laptops & Netbooks → PC Laptops & Netbooks; `args.category` is only logged on error.
-Fails: a click timeout (30 s), another Playwright `Error`, or an `expect(...).to_be_visible()` AssertionError (link not visible after 5 s) → warning, continues on the current page (#13).
+Fails: a click timeout (30 s) → warning, continues on the current page. Any other Playwright `Error` or an `expect(...).to_be_visible()` AssertionError (link not visible after 5 s) → logged at ERROR ("step category"), re-raised, the run stops (#13): continuing would scrape all categories.
 Module: `modules/web_scraping`
 
 ### 6. Filters
@@ -221,7 +222,7 @@ Module: `modules/google_sheets`
 ## Known gaps
 
 Details in the plan.
-- ✅ #13 fixed for steps 3-6 (language, location, category, each filter): Playwright `Error` and AssertionError are logged and the step skipped. Still unhandled: the "All Filters" and "Apply" clicks in `search_ebay`.
+- ✅ #13 decided per step: language and each filter value log a warning and continue on Playwright `Error`/AssertionError; location and category continue only on a timeout and stop the run (ERROR log) on any other error. Still unhandled: the "All Filters" and "Apply" clicks in `search_ebay`.
 - Placeholder `li.s-item` items may become junk rows (#14, not confirmed).
 - Context settings (lang, timezone, location) never reach the page (#3).
 - Category, price order, language flags are ignored or only partly honoured (#4).
