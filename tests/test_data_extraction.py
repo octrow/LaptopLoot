@@ -42,14 +42,11 @@ class FakeLocator:
 
 
 class FakeListing:
-    def __init__(self, elements=(), html="", raise_on_all=False):
-        self.elements, self.html, self.raise_on_all = list(elements), html, raise_on_all
+    def __init__(self, elements=(), raise_on_all=False):
+        self.elements, self.raise_on_all = list(elements), raise_on_all
 
     def locator(self, selector):
         return FakeLocator(self.elements, self.raise_on_all)
-
-    async def content(self):
-        return self.html
 
 
 def test_get_visible_texts_skips_hidden_elements_and_keeps_order():

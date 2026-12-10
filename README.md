@@ -64,7 +64,7 @@ Then open your Google Sheet. Run `uv run main.py --help` for the filter options 
 
 1. `main.py` reads the `.env` file and the command-line options.
 2. `modules/web_scraping.py` opens eBay, applies filters and goes page by page.
-3. `modules/data_extraction.py` reads each listing with CSS selectors. A text-based fallback uses spaCy and NLTK.
+3. `modules/data_extraction.py` reads each listing with CSS selectors. A selector that fails gives "N/A" for that field.
 4. `main.py` puts the rows in a Pandas DataFrame and saves them with `modules/google_sheets.py`.
 
 The full step list, function notes and tips are in [docs/readme-details.md](docs/readme-details.md).

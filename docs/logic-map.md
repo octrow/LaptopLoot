@@ -73,8 +73,7 @@ One entry point: `python main.py [flags]`. No API, GUI or worker.
 | `SERVICE_ACCOUNT_FILE` env | none, required | import of `modules/google_sheets` | missing → ValueError at import, before any scraping |
 
 Side effects at import, before any flag is used:
-- `load_settings` creates an empty `settings.json` in the current directory when it is missing (`modules/google_sheets` import, then again in `main`);
-- `clean_laptop_data([])` runs once (see Side flows).
+- `load_settings` creates an empty `settings.json` in the current directory when it is missing (`modules/google_sheets` import, then again in `main`).
 
 Module: `main`, `modules/google_sheets`
 
@@ -208,7 +207,7 @@ Module: `main`
 
 ### Data cleaning (not wired)
 
-`clean_laptop_data` and its helpers (price to float, shipping to 0.0, spaCy name filter) are defined and executed at import on an empty list. Nothing in the flow calls them. They expect scalars, the scraper produces lists.
+`clean_laptop_data` and its helpers (price to float, shipping to 0.0, spaCy name filter) are defined, never imported. Nothing in the flow calls them. They expect scalars, the scraper produces lists.
 Module: `modules/natural_language_processor`
 
 ### settings.json
