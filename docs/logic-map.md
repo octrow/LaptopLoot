@@ -171,7 +171,7 @@ Out: dict with Name, Price, Shipping Cost, Condition, URL, Time Left, Seller Nam
 Branches:
 - no element for a selector → "N/A" (string);
 - else visible elements only → special-case by field name (see split table);
-- `Seller Name` selector is `.s-item__selller` (three l), always no match → "N/A".
+- `Seller Name` selector was a typo (fixed 2026-12-11, `CSS_SELECTOR_SELLER`); class not confirmed live.
 Notes: values are lists of strings, not scalars. Price may be a list of "$337.99" / "$1,299.99" strings.
 Notes: every `li.s-item` becomes a row; there is no filter for placeholder items (#14).
 Module: `modules/data_extraction`, `modules/web_scraping`

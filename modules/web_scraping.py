@@ -21,6 +21,7 @@ CSS_SELECTOR_SHIPPING_COST = '.s-item__shipping'
 CSS_SELECTOR_CONDITION = '.s-item__subtitle .SECONDARY_INFO'
 CSS_SELECTOR_URL = '.s-item__link'
 CSS_SELECTOR_TIME_LEFT = '.s-item__time-left'
+CSS_SELECTOR_SELLER = '.s-item__seller-info-text'
 CSS_SELECTOR_NEXT_PAGE = 'a.pagination__next'
 CSS_SELECTOR_LISTING = 'li.s-item'
 CSS_SELECTOR_SEARCH_INPUT = '#gh-ac'
@@ -186,7 +187,7 @@ async def scrape_page(page):
         laptop['Condition'] = await extract_element(listing, CSS_SELECTOR_CONDITION, 'condition')
         laptop['URL'] = await extract_element(listing, CSS_SELECTOR_URL, 'url')
         laptop['Time Left'] = await extract_element(listing, CSS_SELECTOR_TIME_LEFT, 'time left')
-        laptop['Seller Name'] = await extract_element(listing, '.s-item__selller', 'seller name') # TODO: dev
+        laptop['Seller Name'] = await extract_element(listing, CSS_SELECTOR_SELLER, 'seller name')
         # ... (Call other data extraction functions) ...
         laptops_data.append(laptop)
     return laptops_data

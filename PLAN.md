@@ -17,7 +17,7 @@ Source for logic findings: [docs/plans/2026-11-05-logic-map-fixes.md](docs/plans
 - [x] ✅ 2026-12-11 MEDIUM (owner's decision): a timeout in the location or category step now stops the run like any other error there (ERROR log, re-raised; the special timeout branch is deleted in `web_scraping.py`), tests in `tests/test_search_and_prices.py`
 - [ ] MEDIUM #14: placeholder "Shop on eBay" item may become a junk row per page; not confirmed live (`web_scraping.py:164-176`)
 - [ ] MEDIUM: no backoff or retry on block/captcha pages, fixed 2-5 s sleeps (`web_scraping.py:155`) (system-design Risks)
-- [ ] LOW #9-#11: selector typo `.s-item__selller`, unused cleaning module, headed browser by default (question); ✅ 2026-11-05 #11 `logger.info("Dataframe:\n", df)` prints no frame, fixed (f-string), не закоммичено
+- [ ] LOW #9-#11: ✅ 2026-12-11 selector typo fixed (`CSS_SELECTOR_SELLER = .s-item__seller-info-text`, class name not confirmed live); unused cleaning module, headed browser by default (question); ✅ 2026-11-05 #11 `logger.info("Dataframe:\n", df)` prints no frame, fixed (f-string), не закоммичено
 - [x] ✅ 2026-11-05 LOW: exit 0 on failure, same root as #8, fixed; не закоммичено
 - [ ] LOW (owner): spaCy and `en-core-web-sm` in `pyproject.toml`/`uv.lock` are no longer needed by the flow; `modules/natural_language_processor.py` is imported by nothing (cleaning functions unused, #9). Drop the deps and decide on the module
 

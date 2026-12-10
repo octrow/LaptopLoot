@@ -262,3 +262,8 @@ def test_language_timeout_then_error_from_fallback_continues():
     messages = run_logged(web_scraping.change_language(LanguagePage(), "en-US"))
 
     assert any("strict mode violation" in str(m) for m in messages)
+
+
+def test_seller_selector_has_no_typo():
+    from modules.web_scraping import CSS_SELECTOR_SELLER
+    assert "selller" not in CSS_SELECTOR_SELLER
