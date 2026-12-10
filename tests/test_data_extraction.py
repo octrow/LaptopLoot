@@ -52,28 +52,6 @@ class FakeListing:
         return self.html
 
 
-class FakeNlp:
-    """Canned replacement for NaturalLanguageProcessor."""
-
-    def __init__(self, found):
-        self.found = found
-
-    def clean_html(self, html):
-        return "soup"
-
-    def extract_relevant_text(self, soup, element_name):
-        return "text"
-
-    def process_text(self, text):
-        return ["tokens"]
-
-    def find_element(self, element_name, tokens):
-        return self.found
-
-    def get_element_code(self, soup, element):
-        return "<b>x</b>"
-
-
 def test_get_visible_texts_skips_hidden_elements_and_keeps_order():
     elements = [FakeElement("a"), FakeElement("hidden", visible=False), FakeElement("b")]
 
@@ -139,75 +117,13 @@ def test_extract_element_returns_stripped_visible_texts():
     assert asyncio.run(extract_element(listing, ".title", "title")) == ["Laptop"]
 
 
-def test_extract_element_falls_back_to_nlp_when_locator_fails(monkeypatch):
-    calls = []
-
-    async def fake_nlp(listing, element_name):
-        calls.append((listing, element_name))
-        return "fallback"
-
-    monkeypatch.setattr(data_extraction, "extract_data_nlp", fake_nlp)
-    listing = FakeListing(raise_on_all=True)
-
-    assert asyncio.run(extract_element(listing, ".title", "title")) == "fallback"
-    assert calls == [(listing, "title")]
-
-
-def test_extract_data_nlp_returns_element_code_when_found(monkeypatch):
-    monkeypatch.setattr(data_extraction, "nlp", FakeNlp(found="el"))
-
-    assert asyncio.run(data_extraction.extract_data_nlp(FakeListing(html="<p/>"), "title")) == "<b>x</b>"
-
-
-def test_extract_data_nlp_is_not_available_when_nothing_found(monkeypatch):
-    monkeypatch.setattr(data_extraction, "nlp", FakeNlp(found=None))
-
-    assert asyncio.run(data_extraction.extract_data_nlp(FakeListing(html="<p/>"), "title")) == "N/A"
-
-
-class BadTypesNlp(FakeNlp):
-    """Like the real NLP stack: str where a soup is expected, list where a doc is expected."""
-
-    def extract_relevant_text(self, soup, element_name):
-        return soup.get_text()  # soup is a str -> AttributeError
-
-    def find_element(self, element_name, tokens):
-        return tokens.ents  # tokens is a list -> AttributeError
-
-
-class NoneCodeNlp(FakeNlp):
-    def get_element_code(self, soup, element):
-        return None
-
-
-class ListCodeNlp(FakeNlp):
-    def get_element_code(self, soup, element):
-        return ["<b>x</b>"]
-
-
-class KeyErrorNlp(FakeNlp):
-    def find_element(self, element_name, tokens):
-        return {}["missing"]
-
-
-@pytest.mark.parametrize("nlp_cls", [BadTypesNlp, NoneCodeNlp, ListCodeNlp, KeyErrorNlp])
-def test_extract_data_nlp_wrong_types_give_na_and_log_warning(monkeypatch, nlp_cls):
-    monkeypatch.setattr(data_extraction, "nlp", nlp_cls(found="el"))
+def test_extract_element_failure_gives_na_and_logs_error_and_run_goes_on():
     messages = []
-    sink = data_extraction.logger.add(messages.append, level="WARNING")
+    sink = data_extraction.logger.add(messages.append, level="ERROR")
     try:
-        result = asyncio.run(data_extraction.extract_data_nlp(FakeListing(html="<p/>"), "title"))
+        result = asyncio.run(extract_element(FakeListing(raise_on_all=True), ".title", "title"))
     finally:
         data_extraction.logger.remove(sink)
 
     assert result == "N/A"
-    assert any("title" in str(m) for m in messages)
-
-
-def test_extract_data_nlp_listing_without_content_gives_na(monkeypatch):
-    monkeypatch.setattr(data_extraction, "nlp", FakeNlp(found="el"))
-
-    class Locator:  # a Playwright Locator has no content()
-        pass
-
-    assert asyncio.run(data_extraction.extract_data_nlp(Locator(), "title")) == "N/A"
+    assert any("title" in str(m) and "locator failed" in str(m) for m in messages)

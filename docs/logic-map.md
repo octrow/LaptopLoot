@@ -24,7 +24,7 @@ CLI args + env + settings.json
   ├─ 6  Filters ............. RAM, screen, CPU, condition in "All Filters"
   ├─ 8  Pagination .......... scrape page, click next, until stop
   ├─ 9  Listing fields ...... CSS selectors per field
-  ├─ 10 NLP fallback ........ only when a selector call raises
+  ├─ 10 Extraction failure .... only when a selector call raises
   └─ 11 Save ................ append rows to a worksheet
   │
 Google Sheet rows (and a DataFrame that is only logged)
@@ -74,7 +74,6 @@ One entry point: `python main.py [flags]`. No API, GUI or worker.
 
 Side effects at import, before any flag is used:
 - `load_settings` creates an empty `settings.json` in the current directory when it is missing (`modules/google_sheets` import, then again in `main`);
-- spaCy `en_core_web_sm` is loaded twice: by `NaturalLanguageProcessor()` in `modules/data_extraction` and at module level in `modules/natural_language_processor`;
 - `clean_laptop_data([])` runs once (see Side flows).
 
 Module: `main`, `modules/google_sheets`
@@ -179,14 +178,12 @@ Notes: values are lists of strings, not scalars. Price may be a list of "$337.99
 Notes: every `li.s-item` becomes a row; there is no filter for placeholder items (#14).
 Module: `modules/data_extraction`, `modules/web_scraping`
 
-### 10. NLP fallback
+### 10. Extraction failure
 
 Decides: what to do when a selector call raises.
 Branches:
-- exception in step 9 → `extract_data_nlp`: intended to clean HTML to text, spaCy-tag it, look for an entity labelled with the field name, return its tag source.
-Notes: the first call, `listing.content()`, does not exist on a Locator → AttributeError. Past it, `clean_html` returns a str, `extract_relevant_text` calls `.get_text()` on that str, and `find_element` reads `.ents` on a list. These errors (AttributeError, TypeError, KeyError, ValueError), and a non-str result, are caught in `extract_data_nlp` (#5).
-Fails: warning logged, field becomes "N/A", run goes on.
-Module: `modules/data_extraction`, `modules/natural_language_processor`
+- exception in step 9 → logged at ERROR with traceback, the field becomes "N/A", the run goes on (#5: the old NLP fallback never worked and was removed).
+Module: `modules/data_extraction`
 
 ### 11. Save
 
@@ -226,7 +223,7 @@ Details in the plan.
 - Placeholder `li.s-item` items may become junk rows (#14, not confirmed).
 - Context settings (lang, timezone, location) never reach the page (#3).
 - Category, price order, language flags are ignored or only partly honoured (#4).
-- ✅ #5 fixed: NLP fallback catches AttributeError/TypeError/KeyError/ValueError, logs a warning, returns "N/A" (the fallback itself is still mostly non-functional: it never finds an element).
+- ✅ #5 fixed: the dead NLP fallback is removed; a failed extraction logs an ERROR and gives "N/A". `modules/natural_language_processor` is now imported by nothing.
 - Pagination stops on a 2 s networkidle timeout (#6).
 - Sheet gets no header, duplicates on every run, new sheet is world-writable (#7).
 - ✅ #8 fixed: failure exits 1 (still no retry).

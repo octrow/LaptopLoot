@@ -3,10 +3,6 @@ import traceback
 
 from loguru import logger
 
-from modules.natural_language_processor import NaturalLanguageProcessor
-
-nlp = NaturalLanguageProcessor()
-
 # Regex patterns
 price_patterns = [
     r'(\$\d[\d,]*(?:\.\d{2})?)',  # Pattern 1: $337.99, $1,299.99; a range "$131.59 to $345.59" gives both ends
@@ -20,36 +16,6 @@ shipping_patterns = [
     r'Free local pickup',  # Pattern 3: Matches 'Free local pickup'
 ]
 
-async def extract_data_nlp(listing, element_name):
-    """
-    Extracts data from a listing using natural language processing.
-
-    Args:
-        listing: The listing to extract data from.
-        element_name: The name of the element to extract.
-
-    Returns:
-        The extracted data, or "N/A" if the data could not be extracted.
-    """
-    logger.info(f'Extracting data nlp for {element_name}...')
-    try:
-        html_content = await listing.content()
-        soup = nlp.clean_html(html_content)
-        text = nlp.extract_relevant_text(soup, element_name)
-        tokens = nlp.process_text(text)
-        element = nlp.find_element(element_name, tokens)
-        element_code = nlp.get_element_code(soup, element) if element else None
-    except (AttributeError, TypeError, KeyError, ValueError) as e:
-        logger.warning(f"NLP fallback failed for {element_name}, using N/A: {e!r}")
-        return "N/A"
-    if not isinstance(element_code, str):
-        if element:
-            logger.warning(f"NLP fallback for {element_name} gave {type(element_code).__name__}, using N/A")
-        return "N/A"
-    logger.info(f"Extracted data nlp {element_name}: {element_code}")
-    return element_code
-
-
 async def extract_element(listing, css_selector, element_name):
     logger.info(f"Extracting {element_name}...")
     try:
@@ -62,7 +28,7 @@ async def extract_element(listing, css_selector, element_name):
     except Exception as e:
         logger.error(f"Error extracting {element_name}: {e}")
         logger.error(traceback.format_exc())
-        return await extract_data_nlp(listing, element_name)
+        return "N/A"
 
 
 async def get_visible_texts(elements):

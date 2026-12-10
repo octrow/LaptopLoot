@@ -112,11 +112,8 @@ Here's the workflow of the eBay scraper code:
 3. **Data Extraction (`modules/data_extraction.py`):**
    - **`extract_element(listing, css_selector, element_name)`:**
      - Tries to extract the desired element using the provided `css_selector`.
-     - If the element is not found using the selector, it falls back to using NLP-based extraction with `extract_data_nlp()`.
+     - If the selector call raises, the error is logged and the field becomes "N/A" (the old NLP fallback was removed).
      - Handles special cases for specific elements (e.g., price, shipping cost).
-   - **`extract_data_nlp(listing, element_name)`:**
-     - Uses NLP (with spaCy and NLTK) to extract data from the HTML content of the listing.
-     - Cleans the HTML content, processes the text, and attempts to find the desired element based on the provided `element_name`.
 
 4. **Data Processing and Storage (`main.py`):**
    - The scraped data (list of dictionaries) is converted to a Pandas DataFrame for easier handling. 
