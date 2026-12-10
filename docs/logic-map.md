@@ -184,8 +184,8 @@ Module: `modules/data_extraction`, `modules/web_scraping`
 Decides: what to do when a selector call raises.
 Branches:
 - exception in step 9 → `extract_data_nlp`: intended to clean HTML to text, spaCy-tag it, look for an entity labelled with the field name, return its tag source.
-Notes: the first call, `listing.content()`, does not exist on a Locator → AttributeError. Past it, `clean_html` returns a str, `extract_relevant_text` calls `.get_text()` on that str, and `find_element` reads `.ents` on a list. The AttributeError is not caught here and stops the whole run in `main`.
-Fails: stops the run.
+Notes: the first call, `listing.content()`, does not exist on a Locator → AttributeError. Past it, `clean_html` returns a str, `extract_relevant_text` calls `.get_text()` on that str, and `find_element` reads `.ents` on a list. These errors (AttributeError, TypeError, KeyError, ValueError), and a non-str result, are caught in `extract_data_nlp` (#5).
+Fails: warning logged, field becomes "N/A", run goes on.
 Module: `modules/data_extraction`, `modules/natural_language_processor`
 
 ### 11. Save
@@ -226,7 +226,7 @@ Details in the plan.
 - Placeholder `li.s-item` items may become junk rows (#14, not confirmed).
 - Context settings (lang, timezone, location) never reach the page (#3).
 - Category, price order, language flags are ignored or only partly honoured (#4).
-- NLP fallback raises and aborts the run (#5).
+- ✅ #5 fixed: NLP fallback catches AttributeError/TypeError/KeyError/ValueError, logs a warning, returns "N/A" (the fallback itself is still mostly non-functional: it never finds an element).
 - Pagination stops on a 2 s networkidle timeout (#6).
 - Sheet gets no header, duplicates on every run, new sheet is world-writable (#7).
 - ✅ #8 fixed: failure exits 1 (still no retry).

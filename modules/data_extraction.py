@@ -31,18 +31,23 @@ async def extract_data_nlp(listing, element_name):
     Returns:
         The extracted data, or "N/A" if the data could not be extracted.
     """
-    logger.error(f'Extracting data nlp for {element_name}...')
-    html_content = await listing.content()
-    soup = nlp.clean_html(html_content)
-    text = nlp.extract_relevant_text(soup, element_name)
-    tokens = nlp.process_text(text)
-    element = nlp.find_element(element_name, tokens)
-    if element:
-        element_code = nlp.get_element_code(soup, element)
-        logger.error(f"Extracted data nlp {element_name}: {element_code}")
-        return element_code
-    else:
+    logger.info(f'Extracting data nlp for {element_name}...')
+    try:
+        html_content = await listing.content()
+        soup = nlp.clean_html(html_content)
+        text = nlp.extract_relevant_text(soup, element_name)
+        tokens = nlp.process_text(text)
+        element = nlp.find_element(element_name, tokens)
+        element_code = nlp.get_element_code(soup, element) if element else None
+    except (AttributeError, TypeError, KeyError, ValueError) as e:
+        logger.warning(f"NLP fallback failed for {element_name}, using N/A: {e!r}")
         return "N/A"
+    if not isinstance(element_code, str):
+        if element:
+            logger.warning(f"NLP fallback for {element_name} gave {type(element_code).__name__}, using N/A")
+        return "N/A"
+    logger.info(f"Extracted data nlp {element_name}: {element_code}")
+    return element_code
 
 
 async def extract_element(listing, css_selector, element_name):

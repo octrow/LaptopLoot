@@ -9,7 +9,7 @@ Source for logic findings: [docs/plans/2026-11-05-logic-map-fixes.md](docs/plans
 - [ ] MEDIUM: all rows kept in memory and written once at the end; a crash, Sheets error or eBay block loses the whole scrape, exit 0 (`main.py:42-52`, `modules/google_sheets.py:107`) ([system-design.md](docs/system-design.md) Risks, related #8)
 - [ ] MEDIUM #3: context (lang/timezone/geo) unused because the page comes from `browser.new_page()`; `--location` lon/lat swapped, no `type=` (`main.py:34-39,76`)
 - [ ] MEDIUM #4: `--category`, `--price_order` unused; `--lang` handling broken; language loop has no limit
-- [ ] MEDIUM #5: `extract_data_nlp` fallback fails on wrong types and aborts the run (`data_extraction.py:36`)
+- [x] ✅ 2026-12-10 MEDIUM #5: `extract_data_nlp` now catches wrong types, logs a warning, returns "N/A" (`data_extraction.py:33-48`), tests in `tests/test_data_extraction.py`
 - [ ] MEDIUM #6: 2 s `networkidle` timeout ends pagination early, silently (`web_scraping.py:150`) (system-design Risks)
 - [ ] MEDIUM #7: no header row, duplicates on every run, `--new-table` grants anyone-writer, `data[0]` fails on empty data (`google_sheets.py:77,91,107`) (system-design Risks: no dedup)
 - [x] ✅ 2026-11-05 MEDIUM #8: failures now exit 1 (`main` returns 1, Sheets error re-raised; empty data skips Sheets, `data[0]` crash gone), test `tests/test_exit_codes.py`; не закоммичено
