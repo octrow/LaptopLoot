@@ -118,7 +118,7 @@ def test_extract_prices_keeps_thousands_separators(text, expected):
     assert asyncio.run(extract_prices([text], price_patterns)) == [expected]
 
 
-# --- #13: strict-mode Error and AssertionError are handled like a timeout ---
+# --- #13: per-step handling of Playwright Error, TimeoutError and AssertionError ---
 
 class RaisingLocator(FakeLocator):
     def __init__(self, page, key, exc):
@@ -155,14 +155,18 @@ class RaisingPage(FakePage):
         return "ru"
 
 
-EXCEPTIONS = [PlaywrightError("strict mode violation"), AssertionError("not visible")]
-EXC_IDS = ["playwright-error", "assertion-error"]
+EXCEPTIONS = [
+    PlaywrightError("strict mode violation"),
+    AssertionError("not visible"),
+    PlaywrightTimeoutError("timeout"),
+]
+EXC_IDS = ["playwright-error", "assertion-error", "timeout"]
 # Steps that only select what to scrape (not WHICH listings) warn and continue.
 CONTINUE_STEPS = [
     lambda page: web_scraping.change_language(page, "en-US"),
     lambda page: web_scraping.apply_filter(page, "RAM Size", ["16"], " GB"),
 ]
-# Steps that decide which listings are scraped stop the run on a non-timeout error.
+# Steps that decide which listings are scraped stop the run on any error, a timeout included.
 STOP_STEPS = [
     lambda page: web_scraping.change_location(page, "United States"),
     lambda page: web_scraping.choose_category(page, "PC Laptops"),
@@ -210,20 +214,6 @@ def test_location_and_category_stop_the_run_on_error_or_assertion(monkeypatch, s
         web_scraping.logger.remove(sink)
 
     assert any("step" in str(m) for m in messages)
-
-
-class TimeoutPage(RaisingPage):
-    def __init__(self):
-        super().__init__(PlaywrightTimeoutError("timeout"))
-
-
-@pytest.mark.parametrize("step", STOP_STEPS, ids=["location", "category"])
-def test_location_and_category_still_continue_on_timeout(monkeypatch, step):
-    monkeypatch.setattr(web_scraping, "expect", lambda locator: FakeExpect())
-
-    messages = run_logged(step(TimeoutPage()))
-
-    assert any("Timeout" in str(m) for m in messages)
 
 
 # Real AssertionError source: clicks succeed, expect(...).to_be_visible() fails.

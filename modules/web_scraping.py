@@ -10,8 +10,8 @@ from modules.data_extraction import extract_element
 
 # Errors a step may raise on a page: Playwright Error (incl. TimeoutError, strict-mode
 # violation) and AssertionError from expect(). Language and filter steps log and skip;
-# location and category decide which listings are scraped, so only a timeout is skipped there
-# and any other error is logged at ERROR and stops the run.
+# location and category decide which listings are scraped, so any error there, a timeout
+# included, is logged at ERROR and stops the run.
 STEP_ERRORS = (PlaywrightError, AssertionError)
 
 # --- Selectors ---
@@ -85,8 +85,6 @@ async def change_location(page, country="United States"):
         logger.info("Done button clicked")
 
         await page.wait_for_load_state('networkidle')  # Wait for potential page update
-    except PlaywrightTimeoutError:
-        logger.warning(f"Timeout while trying to change the location to {country}")
     except STEP_ERRORS as e:
         logger.error(f"step location ({country}) failed, stopping the run: {e!r}")
         raise
@@ -101,8 +99,6 @@ async def choose_category(page, category):
         await expect(page.get_by_role("link", name="PC Laptops & Netbooks")).to_be_visible()
         await page.get_by_role("link", name="PC Laptops & Netbooks").click()
         await page.wait_for_load_state('networkidle')
-    except PlaywrightTimeoutError:
-        logger.warning(f"Timeout while trying to choose the category {category}")
     except STEP_ERRORS as e:
         logger.error(f"step category ({category}) failed, stopping the run: {e!r}")
         raise
