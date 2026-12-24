@@ -5,9 +5,9 @@ import traceback
 
 import gspread
 import gspread_asyncio
+from dotenv import load_dotenv
 from google.oauth2.service_account import Credentials
 from loguru import logger
-from dotenv import load_dotenv
 
 load_dotenv()
 
