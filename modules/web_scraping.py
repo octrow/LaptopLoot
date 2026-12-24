@@ -174,7 +174,7 @@ async def navigate_to_next_page(page):
         return False
 
 
-async def scrape_page(page):
+async def scrape_page(page, on_row):
     logger.info("Scraping page...")
     laptops_data = []
     listings = await page.locator(CSS_SELECTOR_LISTING).all()  # Get all listings
@@ -189,11 +189,12 @@ async def scrape_page(page):
         laptop['Time Left'] = await extract_element(listing, CSS_SELECTOR_TIME_LEFT, 'time left')
         laptop['Seller Name'] = await extract_element(listing, CSS_SELECTOR_SELLER, 'seller name')
         # ... (Call other data extraction functions) ...
+        on_row(laptop)  # kept by the caller even if a later listing fails
         laptops_data.append(laptop)
     return laptops_data
 
 
-async def scrape_ebay_listings(page, search_query, args):
+async def scrape_ebay_listings(page, search_query, args, on_row):
     logger.info(f"Scraping {search_query}...")
     await search_ebay(page, search_query, args)
     all_laptops_data = []
@@ -202,7 +203,7 @@ async def scrape_ebay_listings(page, search_query, args):
         if args.pages is not None and page_num > args.pages:
             break
         print(f"Scraping page {page_num}...")
-        laptops_data = await scrape_page(page)
+        laptops_data = await scrape_page(page, on_row)
         all_laptops_data.extend(laptops_data)
         if not await navigate_to_next_page(page):
             break

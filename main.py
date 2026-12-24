@@ -1,8 +1,12 @@
 import argparse
 import asyncio
+import json
 import os
 import sys
 import traceback
+from datetime import datetime
+from functools import partial
+from pathlib import Path
 
 import pandas as pd
 from dotenv import load_dotenv
@@ -20,12 +24,27 @@ settings = load_settings()
 
 
 
+# --- Local copy of the scraped rows (outside the repo tree), one file per run ---
+def rows_file_path():
+    data_home = Path(os.getenv("XDG_DATA_HOME") or Path.home() / ".local" / "share")
+    return data_home / "laptoploot" / f"rows-{datetime.now():%Y%m%d-%H%M%S-%f}.jsonl"
+
+
+def append_row(path, row):
+    # ponytail: closing flushes to the OS, which survives a process crash; add fsync if power loss matters
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a", encoding="utf-8") as f:
+        f.write(json.dumps(row, ensure_ascii=False) + "\n")
+
+
 # --- Main Function ---
 async def main(args):
     # --- Google Sheets Configuration ---
     SPREADSHEET_ID = settings.get('SPREADSHEET_ID', os.getenv("SPREADSHEET_ID")) or None
     SHEET_NAME = settings.get('SHEET_NAME', os.getenv("SHEET_NAME")) or "eBay Laptops"
     search_query = os.getenv("SEARCH_QUERY") or input("Enter your eBay search query: ")
+    rows_file = rows_file_path()
+    saved = False
     try:
         logger.info(f"Search query: {search_query}")
         async with async_playwright() as p:
@@ -38,7 +57,7 @@ async def main(args):
             page = await setup_page(browser)
 
             # await context.clear_cookies() # Clear cookies before
-            laptops_data = await scrape_ebay_listings(page, search_query, args)
+            laptops_data = await scrape_ebay_listings(page, search_query, args, partial(append_row, rows_file))
             # await context.clear_cookies() # Clear cookies after
             df = pd.DataFrame(laptops_data)
             logger.info(f"Dataframe:\n{df}")
@@ -48,12 +67,16 @@ async def main(args):
                 await save_to_google_sheet(None, SHEET_NAME, laptops_data)
             else:
                 await save_to_google_sheet(SPREADSHEET_ID, SHEET_NAME, laptops_data)
+            saved = True
             await browser.close()
     except Exception as e:
         logger.error(f"Error: {e}")
         logger.error(traceback.format_exc())
         return 1
     finally:
+        # finally, not except: Ctrl+C arrives as CancelledError, which `except Exception` misses
+        if not saved and rows_file.exists():
+            logger.error(f"Run failed; the scraped rows are in {rows_file}")
         if 'browser' in locals():
             await browser.close()
     return 0

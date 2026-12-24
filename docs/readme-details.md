@@ -51,11 +51,11 @@ For how the code works today, read `logic-map.md`.
 
 - Navigates to eBay, enters the search query, and waits for results to load.
 
-### `scrape_page(page)`
+### `scrape_page(page, on_row)`
 
-- Iterates through listings on a single search results page, extracts data using the data extraction functions, and returns a list of laptop data dictionaries.
+- Iterates through listings on a single search results page, extracts data using the data extraction functions, passes each one to `on_row` (main.py appends it to the local rows file), and returns a list of laptop data dictionaries.
 
-### `scrape_ebay_listings(page, search_query)`
+### `scrape_ebay_listings(page, search_query, args, on_row)`
 
 - Performs the main scraping logic:
     - Calls `search_ebay` to initiate the search.
@@ -102,7 +102,7 @@ Here's the workflow of the eBay scraper code:
      - Enters the `query` in the search box.
      - Applies filters based on the provided `args` (page number, laptop type, RAM, CPU).
      - Waits for the search results page to load.
-   - **`scrape_ebay_listings(page, search_query, args)`:**
+   - **`scrape_ebay_listings(page, search_query, args, on_row)`:**
      - Calls `search_ebay()` to initiate the search.
      - Loops through the specified number of pages (`args.pages`) or until there are no more pages.
      - Calls `scrape_page()` for each page to extract data from individual listings. 

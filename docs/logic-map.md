@@ -25,7 +25,7 @@ CLI args + env + settings.json
   ├─ 8  Pagination .......... scrape page, click next, until stop
   ├─ 9  Listing fields ...... CSS selectors per field
   ├─ 10 Extraction failure .... only when a selector call raises
-  └─ 11 Save ................ append rows to a worksheet
+  └─ 11 Save ................ append rows to a worksheet (each row already went to a local file in step 9)
   │
 Google Sheet rows (and a DataFrame that is only logged)
 ```
@@ -85,7 +85,7 @@ Decides: query, sheet target, filter lists.
 In: argv, env, `settings.json`. Out: `args`, `search_query`.
 Branches:
 - `SEARCH_QUERY` unset → `input()` (runs before the `try`; EOF on a non-interactive stdin ends the run with a traceback).
-Fails: any exception in steps 2-11 is caught in `main`, logged with traceback, process exits 1.
+Fails: any exception in steps 2-11 is caught in `main`, logged with traceback, process exits 1. Ctrl+C is not caught: the process ends non-zero. In both cases, if rows were scraped, an ERROR line names the local rows file (step 9).
 Notes: `browser.close()` runs twice (inside the `async with` and in `finally`, after Playwright stopped); the second call does not raise.
 Module: `main`
 
@@ -167,14 +167,14 @@ Module: `modules/web_scraping`
 ### 9. Listing fields
 
 Decides: the row of one `li.s-item`.
-Out: dict with Name, Price, Shipping Cost, Condition, URL, Time Left, Seller Name.
+Out: dict with Name, Price, Shipping Cost, Condition, URL, Time Left, Seller Name. Each dict is appended at once as one JSON line to `$XDG_DATA_HOME` (default `~/.local/share`)`/laptoploot/rows-<time>.jsonl`, one file per run, kept after success too; a failed write stops the run. The file is never read back (no resume).
 Branches:
 - no element for a selector → "N/A" (string);
 - else visible elements only → special-case by field name (see split table);
 - `Seller Name` selector was a typo (fixed 2026-12-11, `CSS_SELECTOR_SELLER`); class not confirmed live.
 Notes: values are lists of strings, not scalars. Price may be a list of "$337.99" / "$1,299.99" strings.
 Notes: every `li.s-item` becomes a row; there is no filter for placeholder items (#14).
-Module: `modules/data_extraction`, `modules/web_scraping`
+Module: `modules/data_extraction`, `modules/web_scraping`, `main`
 
 ### 10. Extraction failure
 

@@ -62,7 +62,7 @@ def _patch_world(monkeypatch, settings):
     async def fake_setup_browser(p):
         return browser
 
-    async def fake_scrape(page, query, args):
+    async def fake_scrape(page, query, args, on_row):
         scraped.append((page, query, args))
         return [{"title": "x"}]
 

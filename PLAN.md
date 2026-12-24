@@ -6,7 +6,7 @@ Source for logic findings: [docs/plans/2026-11-05-logic-map-fixes.md](docs/plans
 
 ## Bugs
 
-- [ ] MEDIUM: all rows kept in memory and written once at the end; a crash, Sheets error or eBay block loses the whole scrape, exit 0 (`main.py:42-52`, `modules/google_sheets.py:107`) ([system-design.md](docs/system-design.md) Risks, related #8)
+- [x] ✅ 2026-12-25 MEDIUM: a crash, Sheets error or Ctrl+C no longer loses the scrape: each row is appended to `~/.local/share/laptoploot/rows-<time>.jsonl` (`$XDG_DATA_HOME` if set) as it is scraped, a failed run logs the path and exits non-zero; Sheets upload unchanged, no resume (re-upload is by hand); tests in `tests/test_rows_file.py`; не закоммичено
 - [ ] MEDIUM #3: context (lang/timezone/geo) unused because the page comes from `browser.new_page()`; `--location` lon/lat swapped, no `type=` (`main.py:34-39,76`)
 - [ ] MEDIUM #4: `--category`, `--price_order` unused; `--lang` handling broken; language loop has no limit
 - [x] ✅ 2026-12-10 MEDIUM #5: the dead NLP fallback (`extract_data_nlp`) is removed; `extract_element` logs the error and returns "N/A" (`data_extraction.py:28-31`), test in `tests/test_data_extraction.py`

@@ -8,7 +8,7 @@ This is a small learning project. It is not finished and has bugs.
 
 ## Known issues
 
-- All rows stay in memory and go to the sheet in one append at the end. A crash, a Sheets error or an eBay block midway loses the whole run, and the exit code is still 0.
+- Rows go to the sheet in one append at the end. A crash, a Sheets error or Ctrl+C midway leaves the sheet empty; the scraped rows stay in the local file (see Run), and you upload them by hand.
 
 Details: [docs/logic-map.md](docs/logic-map.md) and [docs/plans/2026-11-05-logic-map-fixes.md](docs/plans/2026-11-05-logic-map-fixes.md).
 
@@ -58,7 +58,9 @@ SERVICE_ACCOUNT_FILE="path/to/your_service_account_credentials.json"
 uv run main.py
 ```
 
-Then open your Google Sheet. Run `uv run main.py --help` for the filter options (RAM, CPU, condition, pages).
+Then open your Google Sheet. Each run also writes its rows, one JSON object per line, to `~/.local/share/laptoploot/` (or `$XDG_DATA_HOME/laptoploot/`); a failed run logs the file name.
+
+Run `uv run main.py --help` for the filter options (RAM, CPU, condition, pages).
 
 ## How it works
 

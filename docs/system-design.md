@@ -10,7 +10,7 @@ Existing-system mode. Stack, flow and known bugs: see [logic-map.md](logic-map.m
 | Users | 1 (the author), run by hand | assumed |
 | Runs/day | ~1 | assumed |
 | Commit history | 27 commits; feature work ended 2024-05-27; since 2026-10-16 only dependency/CVE bumps and the 2026-11-05 fix pass | measured (git log) |
-| Local logs / DB / data dirs | none in repo; state is only `settings.json` (72 B, one spreadsheet id) | measured (ls, cat) |
+| Local logs / DB / data dirs | none in repo; state is `settings.json` (72 B, one spreadsheet id); rows of each run go to `~/.local/share/laptoploot/` (2026-12-25) | measured (ls, cat) |
 | Pages per run | up to 20 (`--pages` unset = all) | assumed |
 | Listings per page | ~50 | assumed (eBay default, not confirmed live) |
 | Row size | 7 fields, ~0.5 KB | assumed |
@@ -77,14 +77,14 @@ Sheet limits that matter: 10M cells, and the 5M/10M-cell grid is allocated by `r
 
 - x10 traffic (10 queries/day or 200 pages/run): scrape time ~10x (about 35 min per day) and eBay bot detection arrives first, long before any local resource saturates. Sheets cap reached in ~143 days of full runs.
 - Slow upstream (eBay 8 s): `networkidle` waits default 30 s elsewhere, but pagination uses 2 s (`web_scraping.py:154`), so a slow page ends the run early with partial rows, silently (logic-map #6).
-- Sheets API down or quota hit: the exception is logged, rows are lost (they live only in memory), exit code 1 (fixed 2026-11-05). No retry, no local spool (see Risks).
-- Process dies mid-scrape: all scraped rows lost, since the one write happens after the last page.
+- Sheets API down or quota hit: the exception is logged, rows stay in the local rows file (2026-12-25), exit code 1 (fixed 2026-11-05). No retry, no automatic re-upload.
+- Process dies mid-scrape: the Sheet gets nothing, since that write happens after the last page; scraped rows stay in the local rows file.
 - Single machine is the single point of failure; acceptable for a hand-run tool.
 - Retries/backoff/circuit breaker: none. Backups: the sheet is Google's; no local copy.
 
 ## 7. Trade-offs
 
-- All-at-end write: simple and one API call (cheap on quota), costs durability of a long run.
+- All-at-end Sheet write: simple and one API call (cheap on quota); durability of a long run comes from the local rows file (one append per row).
 - Sheet instead of DB: zero ops and easy to read, costs dedup, types and the 10M-cell cap.
 - Headed browser: easier to debug and less detectable, costs it cannot run unattended or on a server.
 - Silent exit 0: convenient for manual use, costs any chance of scheduling it safely. Fixed 2026-11-05: failures exit 1.
@@ -97,7 +97,7 @@ Next rung: SQLite file as source of truth plus sheet export, triggered when the 
 
 ## Risks
 
-- HIGH: all rows held in memory and written once at the end; any crash, a Sheets error (logged, exit 1) or eBay block mid-run loses the whole scrape. `main.py:42-52`, `modules/google_sheets.py:107`. Related: logic-map #8.
+- ✅ HIGH: a crash, Sheets error or eBay block mid-run lost the whole scrape. Fixed 2026-12-25: each row is appended to a local JSON lines file as it is scraped (`main.py`, `append_row`). Left: no resume, re-upload is by hand.
 - MEDIUM: no dedup or key, each run appends duplicates; sheet grows toward the 10M-cell cap (~1430 full runs). `modules/google_sheets.py:107`. Related: logic-map #7.
 - MEDIUM: pagination stops on a 2 s `networkidle` timeout, silently truncating results and skipping the clicked page. `modules/web_scraping.py:154`. Related: logic-map #6.
 - MEDIUM: anti-bot exposure: fixed pattern of 2-5 s sleeps, no backoff on block/captcha pages, no retry; placeholder items are saved as rows. `modules/web_scraping.py:155`. Related: logic-map #14.
