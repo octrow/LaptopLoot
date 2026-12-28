@@ -157,9 +157,10 @@ Module: `modules/web_scraping`
 
 Decides: when to stop.
 Branches:
-- `args.pages` set and `page_num > pages` → stop; checked before scraping, so `--pages 0` scrapes nothing;
+- `args.pages` set and `page_num > pages` → stop; checked before scraping, so `--pages 0` scrapes nothing; after page `pages` it stops without opening the next one;
 - no visible `a.pagination__next` → stop;
-- click, wait networkidle with 2000 ms timeout, sleep 2-5 s; timeout → returns False and stops; the page already moved on, so the clicked page is not scraped.
+- next link disabled → stop;
+- click, wait for the URL to change and for a `li.s-item` (30 s each), sleep 2-5 s; timeout → WARNING "later pages are NOT scraped", returns False and stops with the rows so far.
 Out: all rows concatenated into one list.
 Notes: uses `print` for progress, not the logger.
 Module: `modules/web_scraping`
@@ -222,6 +223,5 @@ Details in the plan.
 - Context settings (lang, timezone, location) never reach the page (#3).
 - Category, price order, language flags are ignored or only partly honoured (#4).
 - ✅ #5 fixed: the dead NLP fallback is removed; a failed extraction logs an ERROR and gives "N/A". `modules/natural_language_processor` is now imported by nothing.
-- Pagination stops on a 2 s networkidle timeout (#6).
 - Sheet gets no header, duplicates on every run, new sheet is world-writable (#7).
 - ✅ #8 fixed: failure exits 1 (still no retry).

@@ -76,7 +76,7 @@ Sheet limits that matter: 10M cells, and the 5M/10M-cell grid is allocated by `r
 ## 6. Scale and failure
 
 - x10 traffic (10 queries/day or 200 pages/run): scrape time ~10x (about 35 min per day) and eBay bot detection arrives first, long before any local resource saturates. Sheets cap reached in ~143 days of full runs.
-- Slow upstream (eBay 8 s): `networkidle` waits default 30 s elsewhere, but pagination uses 2 s (`web_scraping.py:154`), so a slow page ends the run early with partial rows, silently (logic-map #6).
+- Slow upstream (eBay 8 s): `networkidle` waits default 30 s; pagination waits up to 30 s for the new URL and 30 s for a listing, then stops with a WARNING and partial rows (`navigate_to_next_page`, logic-map #6 fixed 2026-12-28).
 - Sheets API down or quota hit: the exception is logged, rows stay in the local rows file (2026-12-25), exit code 1 (fixed 2026-11-05). No retry, no automatic re-upload.
 - Process dies mid-scrape: the Sheet gets nothing, since that write happens after the last page; scraped rows stay in the local rows file.
 - Single machine is the single point of failure; acceptable for a hand-run tool.
@@ -99,7 +99,7 @@ Next rung: SQLite file as source of truth plus sheet export, triggered when the 
 
 - ✅ HIGH: a crash, Sheets error or eBay block mid-run lost the whole scrape. Fixed 2026-12-25: each row is appended to a local JSON lines file as it is scraped (`main.py`, `append_row`). Left: no resume, re-upload is by hand.
 - MEDIUM: no dedup or key, each run appends duplicates; sheet grows toward the 10M-cell cap (~1430 full runs). `modules/google_sheets.py:107`. Related: logic-map #7.
-- MEDIUM: pagination stops on a 2 s `networkidle` timeout, silently truncating results and skipping the clicked page. `modules/web_scraping.py:154`. Related: logic-map #6.
+- FIXED 2026-12-28: pagination stopped silently on a 2 s `networkidle` timeout and skipped the clicked page. `modules/web_scraping.py` (`navigate_to_next_page`). Related: logic-map #6.
 - MEDIUM: anti-bot exposure: fixed pattern of 2-5 s sleeps, no backoff on block/captcha pages, no retry; placeholder items are saved as rows. `modules/web_scraping.py:155`. Related: logic-map #14.
 - LOW: per-element CDP round trips (~20 per listing) make scrape time scale with listings; irrelevant at 1000 rows but sets the x10 runtime. `modules/data_extraction.py:51-67`.
 - ✅ LOW: exit code 0 on any failure blocks safe scheduling. Fixed 2026-11-05: `main` returns 1, `sys.exit` passes it on.

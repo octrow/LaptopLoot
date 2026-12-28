@@ -161,16 +161,21 @@ async def search_ebay(page, query, args):
 async def navigate_to_next_page(page):
     try:
         next_page_link = page.locator(CSS_SELECTOR_NEXT_PAGE)
-        if await next_page_link.is_visible():
+        # is_enabled() alone is True for <a aria-disabled="true"> without href
+        if (await next_page_link.is_visible() and await next_page_link.is_enabled()
+                and await next_page_link.get_attribute('aria-disabled') != 'true'):
+            old_url = page.url
             await next_page_link.click()
-            await page.wait_for_load_state('networkidle', timeout=2000)
+            # Not networkidle: ads keep eBay busy, and a timeout here would end the run early.
+            await page.wait_for_url(lambda url: url != old_url, wait_until='domcontentloaded')
+            await page.locator(CSS_SELECTOR_LISTING).first.wait_for(state='attached')
             await asyncio.sleep(randint(2, 5))
             return True
         else:
             print("No more pages found.")
             return False
-    except PlaywrightTimeoutError:
-        print("Timeout while waiting for the next page.")
+    except PlaywrightTimeoutError as e:
+        logger.warning(f"Next page did not load, stopping early: later pages are NOT scraped ({page.url}): {e!r}")
         return False
 
 
@@ -205,7 +210,7 @@ async def scrape_ebay_listings(page, search_query, args, on_row):
         print(f"Scraping page {page_num}...")
         laptops_data = await scrape_page(page, on_row)
         all_laptops_data.extend(laptops_data)
-        if not await navigate_to_next_page(page):
+        if page_num == args.pages or not await navigate_to_next_page(page):
             break
         page_num += 1
         print(f"Scraped page {page_num}.")
