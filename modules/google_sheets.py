@@ -64,7 +64,7 @@ async def save_to_google_sheet(spreadsheet_id: str | None, sheet_name: str, data
     """
     if not data:
         logger.warning("No data scraped, nothing to save.")
-        return None
+        return
     agcm = gspread_asyncio.AsyncioGspreadClientManager(get_creds)
     try:
         agc = await agcm.authorize()
