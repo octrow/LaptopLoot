@@ -74,7 +74,7 @@ async def save_to_google_sheet(spreadsheet_id: str | None, sheet_name: str, data
             spreadsheet = await agc.create("Laptop Loot Data")
             spreadsheet_id = spreadsheet.id # Get ID of the newly created spreadsheet
             logger.info(f"New Spreadsheet ID: {spreadsheet.id}")
-            logger.info("Spreadsheet URL: https://docs.google.com/spreadsheets/d/{0}".format(spreadsheet.id))
+            logger.info(f"Spreadsheet URL: https://docs.google.com/spreadsheets/d/{spreadsheet.id}")
             logger.info("Open the URL in your browser to see gspread_asyncio in action!")
             # Allow anyone with the URL to write to this spreadsheet.
             await agc.insert_permission(spreadsheet.id, None, perm_type="anyone", role="writer")
@@ -109,7 +109,7 @@ async def save_to_google_sheet(spreadsheet_id: str | None, sheet_name: str, data
         logger.info(f'Flat values: {flat_values}')
         await worksheet.append_rows(flat_values, value_input_option='RAW')
         logger.info(f"Data saved to Google Sheet: {sheet_name}")
-        logger.info("Spreadsheet URL: https://docs.google.com/spreadsheets/d/{0}".format(spreadsheet.id))
+        logger.info(f"Spreadsheet URL: https://docs.google.com/spreadsheets/d/{spreadsheet.id}")
     except Exception as e:
         logger.error(f"Error saving data to Google Sheet: {e}")
         logger.error(traceback.format_exc())
