@@ -17,7 +17,7 @@ SETTINGS_FILE = 'settings.json'
 # --- Function to load settings from JSON ---
 def load_settings():
     try:
-        with open(SETTINGS_FILE, 'r') as f:
+        with open(SETTINGS_FILE) as f:
             settings = json.load(f)
         return settings
     except FileNotFoundError:
